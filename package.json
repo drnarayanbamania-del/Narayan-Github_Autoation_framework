@@ -1,12 +1,12 @@
 {
   "name": "ngaf-narayan-github-automation-framework",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Reusable, configuration-driven automation framework for multiple projects using Node.js and GitHub Actions.",
   "type": "module",
   "scripts": {
     "run": "node src/cli.js",
-    "check": "node --check src/cli.js && node --check src/runner.js && node --check src/jobs/health-check.js",
+    "check": "node --check src/cli.js && node --check src/runner.js && node --check src/retry.js && node --check src/jobs/health-check.js",
     "test": "node --test"
   },
   "engines": {
