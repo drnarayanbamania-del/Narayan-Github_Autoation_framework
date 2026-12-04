@@ -1,0 +1,36 @@
+name: NGAF Automation
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "Optional job ID from ngaf.config.json (blank runs all enabled jobs)"
+        required: false
+        type: string
+  schedule:
+    # GitHub Actions cron uses UTC; this example runs every 30 minutes.
+    - cron: "*/30 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ngaf-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  run-ngaf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run NGAF
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          if [ -n "$JOB_ID" ]; then npm run run -- "$JOB_ID"; else npm run run; fi
