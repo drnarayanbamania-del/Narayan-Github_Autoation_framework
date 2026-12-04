@@ -1,0 +1,38 @@
+import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import path from "node:path";
+
+const ROOT = process.cwd();
+
+function log(level, message, details = {}) {
+  console.log(JSON.stringify({ timestamp: new Date().toISOString(), level, message, ...details }));
+}
+
+export async function runJobs({ jobId, dryRun = false } = {}) {
+  const config = JSON.parse(await readFile(path.join(ROOT, "ngaf.config.json"), "utf8"));
+  const selected = config.jobs.filter((job) => job.enabled && (!jobId || job.id === jobId));
+  if (jobId && selected.length === 0) throw new Error(`No enabled job found with id "${jobId}".`);
+  if (!selected.length) return log("warn", "No enabled jobs found.");
+
+  log("info", "NGAF run started", { projectId: config.project.id, jobCount: selected.length, dryRun });
+  const failures = [];
+  for (const job of selected) {
+    const startedAt = Date.now();
+    try {
+      const moduleUrl = pathToFileURL(path.resolve(ROOT, job.module)).href;
+      const loaded = await import(moduleUrl);
+      if (typeof loaded.run !== "function") throw new Error(`Job module ${job.module} must export async run(context).`);
+      const context = { project: config.project, defaults: config.defaults, job, dryRun, log: (level, message, details = {}) => log(level, message, { jobId: job.id, ...details }) };
+      log("info", "Job started", { jobId: job.id });
+      if (dryRun) log("info", "Dry run: job execution skipped", { jobId: job.id });
+      else await loaded.run(context);
+      log("info", "Job completed", { jobId: job.id, durationMs: Date.now() - startedAt });
+    } catch (error) {
+      failures.push({ jobId: job.id, message: error.message });
+      log("error", "Job failed", { jobId: job.id, error: error.message });
+      if (config.defaults.stopOnError) break;
+    }
+  }
+  log(failures.length ? "error" : "info", "NGAF run finished", { projectId: config.project.id, failedJobs: failures.length, failures });
+  if (failures.length) throw new Error(`${failures.length} job(s) failed.`);
+}
