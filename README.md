@@ -1,24 +1,25 @@
 # NGAF — Narayan GitHub Automation Framework
 
-**Version:** 0.2.0
+**Version:** 0.3.0
 
 NGAF is a reusable, configuration-driven Node.js framework for running project automation jobs through GitHub Actions.
 
-## Included
+## Features
 - Multi-project identity and job configuration
-- Enable/disable jobs and run one job or all enabled jobs
-- Manual GitHub Actions execution and an example 30-minute schedule
-- Structured JSON logs and non-zero exit on failed jobs
-- Dry-run mode
-- Configurable per-project and per-job retries with exponential backoff and jitter
-- Automated unit tests for retry behavior
+- Manual and scheduled GitHub Actions execution
+- Structured JSON logs, dry-run mode, and explicit failure status
+- Configurable retries with exponential backoff and jitter
+- Automated unit tests and CI checks
+- Optional Cloud Firestore job-run history (disabled by default)
 
 ## Requirements
 - Node.js 20+
 - GitHub repository with Actions enabled
+- Firebase project with Cloud Firestore enabled only if persistence is turned on
 
 ## Local use
 ```bash
+npm install
 npm run check
 npm test
 npm run run
@@ -26,22 +27,19 @@ npm run run -- health-check
 npm run run -- --dry-run
 ```
 
-## Configure retries
-Set defaults in `ngaf.config.json`, then override per job if needed:
-```json
-{ "defaults": { "retry": { "maxAttempts": 3, "baseDelayMs": 1000, "maxDelayMs": 10000 } },
-  "jobs": [{ "id": "my-job", "retry": { "maxAttempts": 5 } }] }
-```
-Retries are for transient failures. Jobs that perform writes should be idempotent (safe to repeat) before enabling retries.
+## Enable Firebase / Firestore run history
+1. Follow [Firebase setup](docs/FIREBASE_SETUP.md).
+2. Add `FIREBASE_PROJECT_ID` and `FIREBASE_SERVICE_ACCOUNT_JSON` as local environment variables or GitHub Actions secrets. Never commit credentials.
+3. Set `persistence.firestore.enabled` to `true` in `ngaf.config.json`.
+4. Run the workflow and inspect the configured Firestore collection.
+
+Persistence is opt-in; without credentials and the config flag, NGAF does not connect to Firebase. Firestore usage may incur charges. The adapter stores job execution metadata only, not application customer records.
 
 ## Add a job
-Create a module under `src/jobs/` and export `async function run(context)`. Register it in `ngaf.config.json`. Read credentials from environment variables; never hardcode secrets.
+Create a module under `src/jobs/` exporting `async function run(context)`, then register it in `ngaf.config.json`. Read credentials from environment variables.
 
-## GitHub Actions
-The workflow at `.github/workflows/ngaf.yml` supports manual runs and an example 30-minute schedule. Cron is interpreted in UTC. Scheduled runs can be delayed and are not an instant market-change detector.
-
-## Current limitations
-No Firebase/PostgreSQL adapter, visual dashboard, persistent job history, webhook receiver, or always-on event worker yet. These require project-specific requirements and credentials.
+## Limitations
+This release adds Firestore run history, not a live dashboard, webhook receiver, or real-time event worker. GitHub cron can be delayed. Jobs that write data must be idempotent before retries are enabled.
 
 ## Security
-Never commit `.env`, API keys, service-account files, private keys, passwords, or customer data. Store credentials in GitHub Secrets. Review and pin third-party Actions to full commit SHAs before high-assurance production use.
+Never commit `.env`, service-account JSON, private keys, passwords, or customer data. Prefer workload identity federation / short-lived credentials where supported, and grant least-privilege access.
