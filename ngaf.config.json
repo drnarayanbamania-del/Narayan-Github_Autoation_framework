@@ -1,6 +1,6 @@
 {
   "project": {
-    "id": "demo-project",
+    "id": "fir-integration-github",
     "name": "Demo Project",
     "description": "Example project configuration for NGAF"
   },
@@ -15,7 +15,7 @@
   },
   "persistence": {
     "firestore": {
-      "enabled": false,
+      "enabled": true,
       "collection": "ngaf_job_runs"
     }
   },
