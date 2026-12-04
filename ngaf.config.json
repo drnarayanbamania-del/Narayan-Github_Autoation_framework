@@ -6,7 +6,12 @@
   },
   "defaults": {
     "timezone": "Asia/Kolkata",
-    "stopOnError": false
+    "stopOnError": false,
+    "retry": {
+      "maxAttempts": 3,
+      "baseDelayMs": 1000,
+      "maxDelayMs": 10000
+    }
   },
   "jobs": [
     {
@@ -14,6 +19,9 @@
       "enabled": true,
       "module": "./src/jobs/health-check.js",
       "schedule": "manual",
+      "retry": {
+        "maxAttempts": 2
+      },
       "description": "Example job that verifies the automation runner is working."
     }
   ]
