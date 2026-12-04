@@ -34,10 +34,10 @@
 - [ ] Review and update dependencies deliberately; avoid unreviewed major upgrades.
 
 ### Configuration and runtime safety
-- [ ] Add schema validation for `ngaf.config.json` and fail early on invalid configuration.
-- [ ] Test unknown job IDs, disabled jobs, missing job modules, and malformed configuration.
+- [x] Add runtime validation for `ngaf.config.json` and fail early on invalid configuration (schema-style validation; formal JSON Schema remains a future improvement).
+- [x] Add unit tests for duplicate job IDs, unsafe module paths, and invalid retry limits.\n- [ ] Add tests for unknown job IDs, disabled jobs, and missing job modules.
 - [ ] Add tests for runner and CLI success/failure exit codes.
-- [ ] Retry only transient/retryable errors; do not retry permanent validation or authorization failures.
+- [x] Retry only classified transient errors; permanent permission and not-found errors are not retried.
 - [ ] Require idempotent behavior for jobs that may be retried.
 - [ ] Test dry-run behavior and ensure it cannot perform external writes.
 - [ ] Define and test behavior for partial failures and `stopOnError`.
@@ -73,7 +73,7 @@
 ### Testing
 - [ ] Add tests for Firestore initialization from environment variables without using real production credentials.
 - [ ] Add runner integration tests covering success, failure, persistence failure, and dry-run.
-- [ ] Add tests for retry backoff limits and retry classification.
+- [x] Add unit tests for retry backoff and transient/permanent error classification.
 - [ ] Add a CI security/dependency scan.
 - [ ] Record test results and link them to the release candidate.
 
@@ -101,6 +101,6 @@ Do not mark NGAF production-approved until:
 | Date | Check | Evidence / link | Result | Reviewer |
 |---|---|---|---|---|
 | 2026-12-04 | NGAF Automation run | https://github.com/drnarayanbamania-del/Narayan-Github_Autoation_framework/actions/runs/47395222126 | Passed | — |
-| 2026-12-04 | Firestore run-history write | Workflow log: `Job run saved to Firestore` | Passed in workflow; console document verification pending | — |
+| 2026-12-04 | Firestore run-history write | Workflow log: `Job run saved to Firestore` | Passed in workflow; console document verification pending | — |\n| 2026-12-04 | Config validation and retry hardening | CI run https://github.com/drnarayanbamania-del/Narayan-Github_Autoation_framework/actions/runs/47396561557 | Passed; 11 tests, 0 failures | — |
 
 **Important:** This checklist is a record of checks to perform, not a certification. Update each checkbox only after verifying the relevant evidence.
