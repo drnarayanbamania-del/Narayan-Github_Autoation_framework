@@ -26,5 +26,8 @@ jobs:
         run: npm run check
       - name: Run unit tests
         run: npm test
+      - name: Disable external persistence for isolated smoke test
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; const p='ngaf.config.json'; const c=JSON.parse(fs.readFileSync(p,'utf8')); c.persistence ??= {}; c.persistence.firestore ??= {}; c.persistence.firestore.enabled=false; fs.writeFileSync(p, JSON.stringify(c, null, 2) + '\\n');"
       - name: Smoke-test configured job
         run: npm run run -- health-check
