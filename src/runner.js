@@ -1,19 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
-
+import { withRetry } from "./retry.js";
 const ROOT = process.cwd();
-
 function log(level, message, details = {}) {
   console.log(JSON.stringify({ timestamp: new Date().toISOString(), level, message, ...details }));
 }
-
 export async function runJobs({ jobId, dryRun = false } = {}) {
   const config = JSON.parse(await readFile(path.join(ROOT, "ngaf.config.json"), "utf8"));
   const selected = config.jobs.filter((job) => job.enabled && (!jobId || job.id === jobId));
   if (jobId && selected.length === 0) throw new Error(`No enabled job found with id "${jobId}".`);
   if (!selected.length) return log("warn", "No enabled jobs found.");
-
   log("info", "NGAF run started", { projectId: config.project.id, jobCount: selected.length, dryRun });
   const failures = [];
   for (const job of selected) {
@@ -22,10 +19,17 @@ export async function runJobs({ jobId, dryRun = false } = {}) {
       const moduleUrl = pathToFileURL(path.resolve(ROOT, job.module)).href;
       const loaded = await import(moduleUrl);
       if (typeof loaded.run !== "function") throw new Error(`Job module ${job.module} must export async run(context).`);
-      const context = { project: config.project, defaults: config.defaults, job, dryRun, log: (level, message, details = {}) => log(level, message, { jobId: job.id, ...details }) };
+      const context = { project: config.project, defaults: config.defaults, job, dryRun,
+        log: (level, message, details = {}) => log(level, message, { jobId: job.id, ...details }) };
       log("info", "Job started", { jobId: job.id });
       if (dryRun) log("info", "Dry run: job execution skipped", { jobId: job.id });
-      else await loaded.run(context);
+      else {
+        const retry = { ...config.defaults.retry, ...job.retry };
+        await withRetry(({ attempt, maxAttempts }) => {
+          if (attempt > 1) log("warn", "Retrying job", { jobId: job.id, attempt, maxAttempts });
+          return loaded.run(context);
+        }, { maxAttempts: retry.maxAttempts ?? 1, baseDelayMs: retry.baseDelayMs ?? 500, maxDelayMs: retry.maxDelayMs ?? 10000 });
+      }
       log("info", "Job completed", { jobId: job.id, durationMs: Date.now() - startedAt });
     } catch (error) {
       failures.push({ jobId: job.id, message: error.message });
