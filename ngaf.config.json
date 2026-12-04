@@ -1,0 +1,20 @@
+{
+  "project": {
+    "id": "demo-project",
+    "name": "Demo Project",
+    "description": "Example project configuration for NGAF"
+  },
+  "defaults": {
+    "timezone": "Asia/Kolkata",
+    "stopOnError": false
+  },
+  "jobs": [
+    {
+      "id": "health-check",
+      "enabled": true,
+      "module": "./src/jobs/health-check.js",
+      "schedule": "manual",
+      "description": "Example job that verifies the automation runner is working."
+    }
+  ]
+}
