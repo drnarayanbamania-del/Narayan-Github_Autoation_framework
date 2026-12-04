@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
-import { withRetry } from "./retry.js";
+import { withRetry, isRetryableError } from "./retry.js";
+import { validateConfig } from "./config-validation.js";
 
 const ROOT = process.cwd();
 function log(level, message, details = {}) {
@@ -9,7 +10,14 @@ function log(level, message, details = {}) {
 }
 
 export async function runJobs({ jobId, dryRun = false, env = process.env } = {}) {
-  const config = JSON.parse(await readFile(path.join(ROOT, "ngaf.config.json"), "utf8"));
+  let config;
+  try {
+    config = JSON.parse(await readFile(path.join(ROOT, "ngaf.config.json"), "utf8"));
+  } catch (error) {
+    throw new Error(`Unable to read or parse ngaf.config.json: ${error.message}`);
+  }
+  validateConfig(config);
+
   const selected = config.jobs.filter((job) => job.enabled && (!jobId || job.id === jobId));
   if (jobId && selected.length === 0) throw new Error(`No enabled job found with id "${jobId}".`);
   if (!selected.length) return log("warn", "No enabled jobs found.");
@@ -46,7 +54,12 @@ export async function runJobs({ jobId, dryRun = false, env = process.env } = {})
         await withRetry(({ attempt, maxAttempts }) => {
           if (attempt > 1) log("warn", "Retrying job", { jobId: job.id, attempt, maxAttempts });
           return loaded.run(context);
-        }, { maxAttempts: retry.maxAttempts ?? 1, baseDelayMs: retry.baseDelayMs ?? 500, maxDelayMs: retry.maxDelayMs ?? 10000 });
+        }, {
+          maxAttempts: retry.maxAttempts ?? 1,
+          baseDelayMs: retry.baseDelayMs ?? 500,
+          maxDelayMs: retry.maxDelayMs ?? 10000,
+          shouldRetry: isRetryableError
+        });
       }
       log("info", "Job completed", { jobId: job.id, durationMs: Date.now() - startedAt });
     } catch (error) {
