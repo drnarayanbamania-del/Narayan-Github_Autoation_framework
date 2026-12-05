@@ -169,3 +169,17 @@ Do not mark NGAF production-approved until:
 - [ ] Confirm Firestore retention/TTL, backup, and restore policy.
 
 **Caution:** The active key's presence and long expiration are verified from the Console screenshot, but key exposure or compromise is not established. No key or IAM role was changed during this review.
+
+
+### Project IAM role inventory — 2026-12-05
+
+- [x] Project IAM page inspected. The grouped role view shows one principal each under:
+  - `Firebase Admin SDK Administrator Service Agent`
+  - `Owner (Legacy)`
+  - `Service Account Token Creator`
+- [ ] Expand each role binding and verify the exact principal email before any IAM change. The screenshot did not expose the principal identities, so it does not prove that the Firebase service account itself has the Owner role.
+- [ ] Do not remove `Owner (Legacy)`, `Service Account Token Creator`, or the Firebase Admin SDK service-agent role until the exact principal and dependency are established.
+- [ ] Verify whether the `Owner (Legacy)` principal is the human project owner or a workload identity.
+- [ ] Review service-account impersonation bindings separately from project-level role grants.
+
+**Audit conclusion:** Role names and principal counts are visible, but exact principal-to-role mappings remain unverified. No IAM changes were made.
