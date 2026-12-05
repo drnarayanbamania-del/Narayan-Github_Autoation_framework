@@ -30,7 +30,7 @@
 ### Dependencies and build reproducibility
 - [x] Generate and commit `package-lock.json` (lockfile SHA: `2180792fc2d0cd62d96619d6c5a299c7e3151608`).
 - [x] Replace `npm install` with `npm ci` in CI and automation workflows; both workflows passed on 2026-12-04.
-- [x] Add `npm audit --audit-level=high` to CI. Scan found 8 moderate vulnerabilities; remediation remains open.
+- [x] CI now enforces `npm audit --audit-level=moderate`; verified successful in run `47483394029` after Firebase Admin `14.5.1` upgrade.
 - [x] Review and update Firebase Admin deliberately via PR #1; merged version `14.5.1`, Node.js `>=22`. Strict `npm audit --audit-level=moderate`, syntax checks, and tests passed in the upgrade workflow.
 
 ### Configuration and runtime safety
@@ -83,7 +83,7 @@
 - [ ] Add tests for Firestore initialization from environment variables without using real production credentials.
 - [ ] Add runner integration tests covering success, failure, persistence failure, and dry-run (dry-run regression is now covered; remaining scenarios are open).
 - [x] Add unit tests for retry backoff and transient/permanent error classification.
-- [x] Add a CI security/dependency scan (npm audit; 8 moderate findings remain).
+- [x] Add a CI security/dependency scan enforcing moderate severity; latest main CI run `47483394029` passed.
 - [ ] Record test results and link them to the release candidate.
 
 ## P2 — Future improvements
@@ -144,3 +144,11 @@ Do not mark NGAF production-approved until:
 - [x] Post-merge NGAF CI passed (run `47483264700`).
 - [x] Post-merge NGAF Automation passed (run `47483264703`).
 - [ ] Run/verify strict moderate-level npm audit on the merged `main` commit as a separate final check.
+
+
+## Strict CI security gate verification — 2026-12-05
+
+- [x] Changed `.github/workflows/ci.yml` from `npm audit --audit-level=high` to `npm audit --audit-level=moderate`.
+- [x] Verified the complete CI job passed on main commit `b6f6b6049863858cff466d07a1efea83839073dd` (run `47483394029`): dependency install, moderate-level audit, syntax checks, unit tests, and isolated health-check smoke test all passed.
+- [ ] Repository security settings (secret scanning, push protection, Actions permissions, branch protection/rulesets) still require independent verification in GitHub Settings; API read access to these settings was unavailable during this audit.
+- [ ] Firebase service-account IAM permissions, key rotation, Firestore retention/backup, and failure recovery remain open operational checks.
