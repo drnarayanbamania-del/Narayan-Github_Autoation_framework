@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { withRetry, isRetryableError } from "./retry.js";
 import { validateConfig } from "./config-validation.js";
 
@@ -102,7 +103,8 @@ export async function runJobs({
 
     if (runStore) {
       try {
-        await runStore.recordRun({
+        const record = {
+          id: randomUUID(),
           projectId: config.project.id,
           projectName: config.project.name,
           jobId: job.id,
@@ -112,6 +114,12 @@ export async function runJobs({
           durationMs: Date.now() - startedAt,
           dryRun,
           error: errorMessage
+        };
+        await withRetry(() => runStore.recordRun(record), {
+          maxAttempts: 3,
+          baseDelayMs: 250,
+          maxDelayMs: 2000,
+          shouldRetry: isRetryableError
         });
         log("info", "Job run saved to Firestore", { jobId: job.id });
       } catch (error) {
