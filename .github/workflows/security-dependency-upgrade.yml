@@ -34,14 +34,6 @@ jobs:
         run: |
           npm pkg set 'engines.node=>=22'
           npm install 'firebase-admin@^14.4.0' --save --package-lock-only --ignore-scripts
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          for (const file of ['.github/workflows/ci.yml', '.github/workflows/ngaf.yml']) {
-            let content = fs.readFileSync(file, 'utf8');
-            content = content.replace(/node-version: "20"/g, 'node-version: "22"');
-            fs.writeFileSync(file, content);
-          }
-          NODE
       - name: Install exact lockfile dependencies
         run: npm ci --ignore-scripts
       - name: Require a clean moderate-and-higher dependency audit
@@ -57,9 +49,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json .github/workflows/ci.yml .github/workflows/ngaf.yml
+          git add package.json package-lock.json
           git commit -m "fix(deps): upgrade Firebase Admin to patched dependency tree"
           git push --set-upstream origin "$BRANCH_NAME"
           gh pr create --base main --head "$BRANCH_NAME" \
             --title "Security: upgrade Firebase Admin and resolve UUID advisory" \
-            --body "Automated, isolated dependency remediation. Upgrades Firebase Admin to 14.4.0+, moves CI/runtime to Node.js 22, regenerates package-lock.json, and requires npm audit at moderate severity plus syntax and unit tests to pass. Review the diff and CI checks before merging."
+            --body "Automated, isolated dependency remediation. Upgrades Firebase Admin to 14.4.0+, sets the runtime to Node.js 22, regenerates package-lock.json, and requires npm audit at moderate severity plus syntax and unit tests to pass. Review the diff and CI checks before merging."
