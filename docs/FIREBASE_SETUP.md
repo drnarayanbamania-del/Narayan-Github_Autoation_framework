@@ -13,7 +13,7 @@ For local development, set environment variables in your shell or an ignored `.e
 - `FIREBASE_SERVICE_ACCOUNT_JSON`: complete service-account JSON as a secret (recommended only if using a service-account key).
 - `NGAF_FIRESTORE_COLLECTION`: optional; defaults to `ngaf_job_runs`.
 
-Never commit service-account JSON, private keys, or real credentials. Prefer short-lived workload identity federation over long-lived service-account keys when your deployment environment supports it. Grant only the minimum Firestore permissions needed.
+Never commit service-account JSON, private keys, or real credentials. Important compatibility note: Google's current `google-github-actions/auth` documentation warns that its Workload Identity Federation flow is not supported by the Firebase Admin SDK. Do not switch this NGAF adapter to OIDC/WIF as a drop-in change unless Firebase Admin officially supports the credential type used by the workflow. For this GitHub Actions setup, keep the service-account key in a protected GitHub Actions secret, never print or paste it into chat, rotate it periodically, and grant only the minimum Firestore permissions needed. If NGAF later runs inside a supported Google Cloud runtime, revisit Application Default Credentials there.
 
 ## 3. Enable persistence
 In `ngaf.config.json`, set:
