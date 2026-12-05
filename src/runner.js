@@ -4,15 +4,20 @@ import path from "node:path";
 import { withRetry, isRetryableError } from "./retry.js";
 import { validateConfig } from "./config-validation.js";
 
-const ROOT = process.cwd();
 function log(level, message, details = {}) {
   console.log(JSON.stringify({ timestamp: new Date().toISOString(), level, message, ...details }));
 }
 
-export async function runJobs({ jobId, dryRun = false, env = process.env } = {}) {
+export async function runJobs({
+  jobId,
+  dryRun = false,
+  env = process.env,
+  root = process.cwd(),
+  createRunStore
+} = {}) {
   let config;
   try {
-    config = JSON.parse(await readFile(path.join(ROOT, "ngaf.config.json"), "utf8"));
+    config = JSON.parse(await readFile(path.join(root, "ngaf.config.json"), "utf8"));
   } catch (error) {
     throw new Error(`Unable to read or parse ngaf.config.json: ${error.message}`);
   }
@@ -22,10 +27,11 @@ export async function runJobs({ jobId, dryRun = false, env = process.env } = {})
   if (jobId && selected.length === 0) throw new Error(`No enabled job found with id "${jobId}".`);
   if (!selected.length) return log("warn", "No enabled jobs found.");
 
+  // A dry run must not initialize external services or write persistence records.
   let runStore = null;
-  if (config.persistence?.firestore?.enabled) {
-    const { createFirestoreRunStoreFromEnv } = await import("./adapters/firestore.js");
-    runStore = await createFirestoreRunStoreFromEnv(env, {
+  if (!dryRun && config.persistence?.firestore?.enabled) {
+    const factory = createRunStore ?? (await import("./adapters/firestore.js")).createFirestoreRunStoreFromEnv;
+    runStore = await factory(env, {
       collectionName: config.persistence.firestore.collection
     });
     log("info", "Firestore run-history persistence enabled", {
@@ -40,7 +46,7 @@ export async function runJobs({ jobId, dryRun = false, env = process.env } = {})
     let status = "success";
     let errorMessage = null;
     try {
-      const moduleUrl = pathToFileURL(path.resolve(ROOT, job.module)).href;
+      const moduleUrl = pathToFileURL(path.resolve(root, job.module)).href;
       const loaded = await import(moduleUrl);
       if (typeof loaded.run !== "function") throw new Error(`Job module ${job.module} must export async run(context).`);
       const context = {
