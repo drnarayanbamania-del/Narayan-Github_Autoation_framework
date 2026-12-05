@@ -206,3 +206,15 @@ Do not mark NGAF production-approved until:
 - [x] Added tests for unknown job IDs (fails before Firestore initialization), disabled-job selection, missing job modules, continuation after a job failure when `stopOnError=false`, and Firebase service-account field redaction.
 - [x] Verified latest main CI run `47488656728` on commit `742c96999e86b5fe5385b7f1ae4590f43c16fa41`: `npm audit --audit-level=moderate` reported 0 vulnerabilities; all 17 unit tests passed; syntax checks and isolated smoke test passed.
 - [ ] Add subprocess tests for CLI exit codes and tests for `stopOnError=true`, Firestore permission-denied/timeout, and concurrent/retried job idempotency.
+
+
+## Firestore persistence retry hardening — 2026-12-05
+
+- [x] Firestore run-history writes now retry classified transient failures up to 3 attempts.
+- [x] Each persistence retry reuses one generated document ID so a timeout after a successful server-side write does not create a new document on retry.
+- [x] Permanent permission errors are not retried.
+- [x] Regression tests cover transient retry with stable ID and permanent permission failure without retry.
+- [x] CLI exit-code tests, `stopOnError=true`, Firestore stable-ID/concurrency tests, and runner failure-path tests are included.
+- [x] CI run `47488976638` passed on commit `694f41265e361b92043b7c96feea5787b97bc652`: 25 tests passed, 0 failed; npm audit reported 0 vulnerabilities; syntax checks and isolated smoke test passed.
+- [ ] Add actual Firestore emulator/integration tests for timeout and permission-denied behavior without production credentials.
+- [ ] Define backup, retention/TTL, alerting and operational recovery policy; these require Firebase/Google Cloud console configuration and evidence.
