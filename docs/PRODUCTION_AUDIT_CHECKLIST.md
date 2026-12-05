@@ -13,7 +13,7 @@
 - [x] The `health-check` job completed successfully in that run.
 - [x] Workflow logs reported: `Job run saved to Firestore`.
 - [x] Firestore persistence was enabled for collection `ngaf_job_runs`.
-- [ ] Verify the corresponding document directly in Firebase Console.
+- [x] Verify the corresponding document directly in Firebase Console; `ngaf_job_runs` contains a `health-check` document with `status: success`, `dryRun: false`, and `error: null` (screenshot reviewed 2026-12-05).
 - [ ] Complete the production hardening items below.
 
 ## P0 — Required before production
@@ -44,8 +44,8 @@
 
 ### Firestore verification and resilience
 - [x] Firestore run-history write succeeded in GitHub Actions logs.
-- [ ] Confirm the expected run document exists in Firebase Console under `ngaf_job_runs`.
-- [ ] Confirm the database is in the intended Firebase project and region.
+- [x] Confirm the expected run document exists in Firebase Console under `ngaf_job_runs` (screenshot reviewed 2026-12-05).
+- [x] Confirm the database is in project `fir-integration-github` and region `asia-south1` (Firebase Console screenshot reviewed 2026-12-05).
 - [ ] Verify least-privilege Firestore IAM access.
 - [ ] Test Firestore unavailable, permission denied, and timeout scenarios.
 - [ ] Define retention / TTL policy for run-history documents.
@@ -122,3 +122,10 @@ Do not mark NGAF production-approved until:
 - [x] GitHub Actions checkout and setup-node references pinned to verified immutable SHAs.
 - [ ] Resolve the remaining moderate UUID advisory by upgrading Firebase Admin and regenerating the lockfile in a tested dependency-update PR. Current upstream maintainer guidance identifies Firebase Admin 14.4.0+ as the compatible fix; this requires Node.js 22+.
 - [ ] Firebase Workload Identity Federation is not currently an assumed drop-in replacement for this Firebase Admin SDK workflow: Google's auth action documentation explicitly warns that this flow is not supported by Firebase Admin SDK. Keep the existing key isolated and least-privileged until a supported credentialless route is verified; rotate the key if exposure is suspected.
+
+
+## Verification update — 2026-12-05
+
+- [x] Direct Firebase Console verification completed: collection `ngaf_job_runs` contains a `health-check` run document with `status: success`, `dryRun: false`, and `error: null`.
+- [x] Confirmed Firestore project `fir-integration-github` and database region `asia-south1` from the Console screenshot.
+- [ ] Firebase Admin security-upgrade workflow has not yet produced a run, branch, or pull request. `package.json` still specifies `firebase-admin: ^13.5.0`; do not mark the UUID advisory resolved until the upgrade PR passes `npm audit --audit-level=moderate`, tests, and review.
