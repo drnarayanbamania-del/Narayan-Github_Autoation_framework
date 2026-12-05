@@ -28,9 +28,9 @@
 - [ ] Pin third-party GitHub Actions to reviewed full commit SHAs.
 
 ### Dependencies and build reproducibility
-- [ ] Generate and commit `package-lock.json`.
-- [ ] Replace `npm install` with `npm ci` in CI and automation workflows.
-- [ ] Add dependency vulnerability scanning and a remediation process.
+- [x] Generate and commit `package-lock.json` (lockfile SHA: `2180792fc2d0cd62d96619d6c5a299c7e3151608`).
+- [x] Replace `npm install` with `npm ci` in CI and automation workflows; both workflows passed on 2026-12-04.
+- [x] Add `npm audit --audit-level=high` to CI. Scan found 8 moderate vulnerabilities; remediation remains open.
 - [ ] Review and update dependencies deliberately; avoid unreviewed major upgrades.
 
 ### Configuration and runtime safety
@@ -51,6 +51,15 @@
 - [ ] Define retention / TTL policy for run-history documents.
 - [ ] Define backup and restore expectations appropriate to the data.
 - [ ] Test concurrent runs and duplicate/retried job behavior.
+
+
+## Security audit findings — 2026-12-04
+
+1. **Dependency advisory (open):** `npm audit` reported 8 moderate vulnerabilities. The report identifies `uuid <11.1.1` via `gaxios`, `google-gax`, `@google-cloud/firestore` and `firebase-admin`. npm's suggested `npm audit fix --force` would downgrade `firebase-admin` to `10.3.0`, so it was not applied. CI currently gates at high severity; moderate findings remain a remediation item.
+2. **Dry-run external-write risk (open):** `src/runner.js` skips the job body when `dryRun` is true, but still initializes Firestore and records a run. Dry-run is therefore not fully side-effect-free.
+3. **Long-lived credential risk (open):** the automation workflow consumes `FIREBASE_SERVICE_ACCOUNT_JSON`. Repository source cannot establish the service account's actual IAM role scope or whether the key is rotated. Prefer GitHub OIDC / Workload Identity Federation and least-privilege IAM.
+4. **Action supply-chain risk (open):** workflows reference `actions/checkout@v4` and `actions/setup-node@v4` by mutable major-version tags rather than reviewed full commit SHAs.
+5. **Repository settings not verified:** secret scanning, push protection, branch protection, required reviews, Firebase IAM, budget alerts, and Firestore retention cannot be confirmed from the inspected source files alone.
 
 ## P1 — Production hardening
 
@@ -74,7 +83,7 @@
 - [ ] Add tests for Firestore initialization from environment variables without using real production credentials.
 - [ ] Add runner integration tests covering success, failure, persistence failure, and dry-run.
 - [x] Add unit tests for retry backoff and transient/permanent error classification.
-- [ ] Add a CI security/dependency scan.
+- [x] Add a CI security/dependency scan (npm audit; 8 moderate findings remain).
 - [ ] Record test results and link them to the release candidate.
 
 ## P2 — Future improvements
