@@ -13,6 +13,10 @@ on:
         description: "Optional job ID from ngaf.config.json (blank runs all enabled jobs)"
         required: false
         type: string
+      source_ref:
+        description: "Exact NGAF source commit to execute; callers should pass the SHA used to pin this reusable workflow"
+        required: false
+        type: string
     secrets:
       FIREBASE_PROJECT_ID:
         required: true
@@ -45,7 +49,9 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: drnarayanbamania-del/Narayan-Github_Autoation_framework
-          ref: main
+          # Reusable-workflow callers pass the same immutable SHA as the workflow ref.
+          # Standalone push, schedule, and dispatch runs use the triggering commit.
+          ref: ${{ inputs.source_ref || github.sha }}
           persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
