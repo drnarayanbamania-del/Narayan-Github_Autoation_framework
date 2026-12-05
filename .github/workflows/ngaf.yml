@@ -1,6 +1,12 @@
 name: NGAF Automation
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+      - package-lock.json
+      - .github/workflows/ngaf.yml
   workflow_dispatch:
     inputs:
       job_id:
