@@ -7,6 +7,18 @@ on:
       - package.json
       - package-lock.json
       - .github/workflows/ngaf.yml
+  workflow_call:
+    inputs:
+      job_id:
+        description: "Optional job ID from ngaf.config.json (blank runs all enabled jobs)"
+        required: false
+        type: string
+    secrets:
+      FIREBASE_PROJECT_ID:
+        required: true
+      FIREBASE_SERVICE_ACCOUNT_JSON:
+        required: true
+
   workflow_dispatch:
     inputs:
       job_id:
