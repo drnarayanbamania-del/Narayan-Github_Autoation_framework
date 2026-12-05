@@ -183,3 +183,19 @@ Do not mark NGAF production-approved until:
 - [ ] Review service-account impersonation bindings separately from project-level role grants.
 
 **Audit conclusion:** Role names and principal counts are visible, but exact principal-to-role mappings remain unverified. No IAM changes were made.
+
+
+## Repository-side verification — 2026-12-05 (follow-up)
+
+- [x] Repository metadata confirms the linked GitHub integration has admin/push access to this repository; repository is public and default branch is `main`.
+- [x] Latest NGAF CI after audit updates passed: run `47488257571` on commit `6c2ec65e864698c2f2e26eae7250885b03ce193f`. Dependency install, moderate-level `npm audit`, syntax checks, tests, isolated smoke test all succeeded.
+- [x] Prior CI after branch-protection documentation passed: run `47487601353`.
+- [x] Inspected current NGAF workflow source: it exposes only `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`, and collection variable to runner; workflow token has `contents: read`; checkout credentials are not persisted.
+- [x] Inspected Firestore adapter: run-history adapter only calls document `.set()` in configured collection `ngaf_job_runs`; it does not issue collection reads/deletes.
+- [ ] GitHub connector does not expose Secrets API values/listing or repository Settings security/Actions permission endpoints; secret presence and Secret Scanning status cannot be independently asserted from this integration.
+- [ ] GitHub connector cannot read branch protection endpoint with current installation permissions, even though user-provided Settings screenshots showed the configured rule.
+- [ ] Google Cloud IAM and service-account key write operations were not available in this session. No Firebase IAM roles or keys were modified.
+- [ ] Exact principal names behind the grouped project role rows remain unknown; the screenshot only showed role groups and one principal count per group.
+- [ ] One active service-account key with expiry `9999-12-31` is evidenced by user screenshot. Its usage and GitHub secret identity match remain unknown.
+
+**Current outcome:** Repository CI is green. Credential/IAM work remains intentionally non-destructive until the exact principal bindings and credential dependencies are verified.
