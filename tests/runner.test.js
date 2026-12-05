@@ -122,3 +122,24 @@ test("redacts Firebase service-account fields from error messages", () => {
   assert.doesNotMatch(safe, /ngaf-runtime@example|1234567890123456/);
   assert.match(safe, /\[REDACTED\]/);
 });
+
+
+test("stopOnError=true stops after the first failed job", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ngaf-stop-on-error-"));
+  try {
+    await mkdir(path.join(root, "src", "jobs"), { recursive: true });
+    await writeFile(path.join(root, "src", "jobs", "bad.js"), 'export async function run() { throw new Error("expected failure"); }');
+    await writeFile(path.join(root, "src", "jobs", "later.js"), 'export async function run() { throw new Error("later job must not run"); }');
+    await writeFile(path.join(root, "ngaf.config.json"), JSON.stringify({
+      project: { id: "test", name: "Test" },
+      defaults: { stopOnError: true, retry: { maxAttempts: 1 } },
+      jobs: [
+        { id: "bad", enabled: true, module: "./src/jobs/bad.js", schedule: "manual" },
+        { id: "later", enabled: true, module: "./src/jobs/later.js", schedule: "manual" }
+      ]
+    }));
+    await assert.rejects(() => runJobs({ root }), /1 job\(s\) failed/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
