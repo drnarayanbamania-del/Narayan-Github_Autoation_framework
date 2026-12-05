@@ -199,3 +199,10 @@ Do not mark NGAF production-approved until:
 - [ ] One active service-account key with expiry `9999-12-31` is evidenced by user screenshot. Its usage and GitHub secret identity match remain unknown.
 
 **Current outcome:** Repository CI is green. Credential/IAM work remains intentionally non-destructive until the exact principal bindings and credential dependencies are verified.
+
+
+## Runner regression coverage — 2026-12-05
+
+- [x] Added tests for unknown job IDs (fails before Firestore initialization), disabled-job selection, missing job modules, continuation after a job failure when `stopOnError=false`, and Firebase service-account field redaction.
+- [x] Verified latest main CI run `47488656728` on commit `742c96999e86b5fe5385b7f1ae4590f43c16fa41`: `npm audit --audit-level=moderate` reported 0 vulnerabilities; all 17 unit tests passed; syntax checks and isolated smoke test passed.
+- [ ] Add subprocess tests for CLI exit codes and tests for `stopOnError=true`, Firestore permission-denied/timeout, and concurrent/retried job idempotency.
