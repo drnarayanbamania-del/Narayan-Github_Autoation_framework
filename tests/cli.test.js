@@ -14,7 +14,7 @@ test("CLI exits non-zero for an unknown job ID", async () => {
     await writeFile(path.join(root, "ngaf.config.json"), JSON.stringify({
       project: { id: "test", name: "Test" },
       defaults: { stopOnError: false, retry: { maxAttempts: 1 } },
-      jobs: [{ id: "known", enabled: true, module: "./known.js", schedule: "manual" }]
+      jobs: [{ id: "known", enabled: true, module: "./src/jobs/known.js", schedule: "manual" }]
     }));
     const result = spawnSync(process.execPath, [cliPath, "unknown"], { cwd: root, encoding: "utf8" });
     assert.equal(result.status, 1);
@@ -30,7 +30,7 @@ test("CLI dry-run flag is accepted and exits successfully for a valid job", asyn
     await writeFile(path.join(root, "ngaf.config.json"), JSON.stringify({
       project: { id: "test", name: "Test" },
       defaults: { stopOnError: false, retry: { maxAttempts: 1 } },
-      jobs: [{ id: "check", enabled: true, module: "./check.js", schedule: "manual" }]
+      jobs: [{ id: "check", enabled: true, module: "./src/jobs/check.js", schedule: "manual" }]
     }));
     await (await import("node:fs/promises")).mkdir(path.join(root, "src", "jobs"), { recursive: true });
     await writeFile(path.join(root, "src", "jobs", "check.js"), 'export async function run() { throw new Error("dry-run must not execute"); }');
