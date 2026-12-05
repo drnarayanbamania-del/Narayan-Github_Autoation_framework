@@ -3,7 +3,7 @@
 **Project:** Narayan GitHub Automation Framework (NGAF)  
 **Repository:** https://github.com/drnarayanbamania-del/Narayan-Github_Autoation_framework  
 **Audit baseline:** 2026-12-04  
-**Document status:** Working checklist — production approval is pending
+**Document status:** Working checklist — dependency remediation merged; production approval is still pending
 
 > A successful GitHub Actions run proves that the tested workflow completed. It does not, by itself, prove that the entire framework is production-ready. Mark an item complete only after evidence has been reviewed.
 
@@ -14,7 +14,7 @@
 - [x] Workflow logs reported: `Job run saved to Firestore`.
 - [x] Firestore persistence was enabled for collection `ngaf_job_runs`.
 - [x] Verify the corresponding document directly in Firebase Console; `ngaf_job_runs` contains a `health-check` document with `status: success`, `dryRun: false`, and `error: null` (screenshot reviewed 2026-12-05).
-- [ ] Complete the production hardening items below.
+- [ ] Complete the remaining production hardening items below.
 
 ## P0 — Required before production
 
@@ -31,7 +31,7 @@
 - [x] Generate and commit `package-lock.json` (lockfile SHA: `2180792fc2d0cd62d96619d6c5a299c7e3151608`).
 - [x] Replace `npm install` with `npm ci` in CI and automation workflows; both workflows passed on 2026-12-04.
 - [x] Add `npm audit --audit-level=high` to CI. Scan found 8 moderate vulnerabilities; remediation remains open.
-- [ ] Review and update dependencies deliberately; avoid unreviewed major upgrades.
+- [x] Review and update Firebase Admin deliberately via PR #1; merged version `14.5.1`, Node.js `>=22`. Strict `npm audit --audit-level=moderate`, syntax checks, and tests passed in the upgrade workflow.
 
 ### Configuration and runtime safety
 - [x] Add runtime validation for `ngaf.config.json` and fail early on invalid configuration (schema-style validation; formal JSON Schema remains a future improvement).
@@ -55,7 +55,7 @@
 
 ## Security audit findings — 2026-12-04
 
-1. **Dependency advisory (open):** `npm audit` reported 8 moderate vulnerabilities. The report identifies `uuid <11.1.1` via `gaxios`, `google-gax`, `@google-cloud/firestore` and `firebase-admin`. npm's suggested `npm audit fix --force` would downgrade `firebase-admin` to `10.3.0`, so it was not applied. CI currently gates at high severity; moderate findings remain a remediation item.
+1. **Dependency advisory (remediated in merged upgrade; verify ongoing):** Firebase Admin was upgraded to `14.5.1` with Node.js `>=22` in PR #1. The upgrade workflow's strict `npm audit --audit-level=moderate`, syntax checks, and tests passed before PR creation. PR #1 CI also passed; post-merge CI and NGAF Automation both passed. Continue monitoring future audit results.
 2. **Dry-run external-write risk (fixed):** `src/runner.js` now skips Firestore initialization and persistence during dry-run. A regression test verifies the behavior.
 3. **Long-lived credential risk (open):** the automation workflow consumes `FIREBASE_SERVICE_ACCOUNT_JSON`. Repository source cannot establish the service account's actual IAM role scope or whether the key is rotated. Prefer GitHub OIDC / Workload Identity Federation and least-privilege IAM.
 4. **Action supply-chain risk (fixed for current actions):** CI and automation workflows pin checkout and setup-node to reviewed full commit SHAs; review pins when intentionally upgrading.
@@ -120,7 +120,7 @@ Do not mark NGAF production-approved until:
 - [x] Dry-run no longer initializes Firestore or writes run records; regression test added.
 - [x] Secret redaction added before runner error messages are logged or persisted.
 - [x] GitHub Actions checkout and setup-node references pinned to verified immutable SHAs.
-- [ ] Resolve the remaining moderate UUID advisory by upgrading Firebase Admin and regenerating the lockfile in a tested dependency-update PR. Current upstream maintainer guidance identifies Firebase Admin 14.4.0+ as the compatible fix; this requires Node.js 22+.
+- [x] Resolve the moderate UUID advisory remediation by upgrading Firebase Admin to `14.5.1` and regenerating the lockfile in PR #1. The strict moderate-level audit and tests passed in the upgrade workflow; PR #1 CI passed before merge.
 - [ ] Firebase Workload Identity Federation is not currently an assumed drop-in replacement for this Firebase Admin SDK workflow: Google's auth action documentation explicitly warns that this flow is not supported by Firebase Admin SDK. Keep the existing key isolated and least-privileged until a supported credentialless route is verified; rotate the key if exposure is suspected.
 
 
@@ -128,4 +128,19 @@ Do not mark NGAF production-approved until:
 
 - [x] Direct Firebase Console verification completed: collection `ngaf_job_runs` contains a `health-check` run document with `status: success`, `dryRun: false`, and `error: null`.
 - [x] Confirmed Firestore project `fir-integration-github` and database region `asia-south1` from the Console screenshot.
-- [ ] Firebase Admin security-upgrade workflow has not yet produced a run, branch, or pull request. `package.json` still specifies `firebase-admin: ^13.5.0`; do not mark the UUID advisory resolved until the upgrade PR passes `npm audit --audit-level=moderate`, tests, and review.
+- [x] Firebase Admin security-upgrade PR #1 merged on 2026-12-05 (merge commit `8cf18a068ae5e9a77e1c0ac1664f4e4278301639`). Main now specifies `firebase-admin: ^14.5.1` and Node.js `>=22`.
+- [x] Strict `npm audit --audit-level=moderate`, syntax checks, and tests passed in upgrade workflow run `47482975965` before its PR-creation step; PR CI run `47483174467` passed.
+- [x] Post-merge NGAF CI run `47483264700` and NGAF Automation run `47483264703` both completed successfully on the merge commit.
+- [ ] Confirm the post-merge `npm audit --audit-level=moderate` result on `main` directly; current regular CI gates at high severity, so this separate check remains a follow-up.
+
+
+## Dependency remediation and merge verification — 2026-12-05
+
+- [x] PR #1 merged: https://github.com/drnarayanbamania-del/Narayan-Github_Autoation_framework/pull/1
+- [x] Merge commit: `8cf18a068ae5e9a77e1c0ac1664f4e4278301639`.
+- [x] Main dependency verified: `firebase-admin: ^14.5.1`; Node.js engine: `>=22`.
+- [x] Upgrade workflow passed strict `npm audit --audit-level=moderate`, syntax checks, and tests before PR creation.
+- [x] PR CI passed (run `47483174467`).
+- [x] Post-merge NGAF CI passed (run `47483264700`).
+- [x] Post-merge NGAF Automation passed (run `47483264703`).
+- [ ] Run/verify strict moderate-level npm audit on the merged `main` commit as a separate final check.
