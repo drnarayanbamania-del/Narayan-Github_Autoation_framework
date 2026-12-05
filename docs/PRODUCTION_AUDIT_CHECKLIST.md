@@ -23,9 +23,9 @@
 - [ ] Replace long-lived service-account JSON keys with GitHub OIDC / Workload Identity Federation where supported.
 - [ ] Enable GitHub secret scanning and push protection.
 - [ ] Confirm no credentials, tokens, private keys, or customer data are committed.
-- [ ] Review logs and error output for secret or personal-data leakage.
+- [x] Redact configured secret values, bearer tokens, and private-key blocks from job and Firestore error messages; continue reviewing job-authored log output.
 - [ ] Set minimum explicit permissions for every GitHub Actions workflow.
-- [ ] Pin third-party GitHub Actions to reviewed full commit SHAs.
+- [x] Pin the used GitHub Actions to reviewed full commit SHAs (checkout and setup-node); verify again when changing action versions.
 
 ### Dependencies and build reproducibility
 - [x] Generate and commit `package-lock.json` (lockfile SHA: `2180792fc2d0cd62d96619d6c5a299c7e3151608`).
@@ -39,7 +39,7 @@
 - [ ] Add tests for runner and CLI success/failure exit codes.
 - [x] Retry only classified transient errors; permanent permission and not-found errors are not retried.
 - [ ] Require idempotent behavior for jobs that may be retried.
-- [ ] Test dry-run behavior and ensure it cannot perform external writes.
+- [x] Add a regression test proving dry-run neither executes jobs nor initializes/writes Firestore.
 - [ ] Define and test behavior for partial failures and `stopOnError`.
 
 ### Firestore verification and resilience
@@ -56,10 +56,10 @@
 ## Security audit findings — 2026-12-04
 
 1. **Dependency advisory (open):** `npm audit` reported 8 moderate vulnerabilities. The report identifies `uuid <11.1.1` via `gaxios`, `google-gax`, `@google-cloud/firestore` and `firebase-admin`. npm's suggested `npm audit fix --force` would downgrade `firebase-admin` to `10.3.0`, so it was not applied. CI currently gates at high severity; moderate findings remain a remediation item.
-2. **Dry-run external-write risk (open):** `src/runner.js` skips the job body when `dryRun` is true, but still initializes Firestore and records a run. Dry-run is therefore not fully side-effect-free.
+2. **Dry-run external-write risk (fixed):** `src/runner.js` now skips Firestore initialization and persistence during dry-run. A regression test verifies the behavior.
 3. **Long-lived credential risk (open):** the automation workflow consumes `FIREBASE_SERVICE_ACCOUNT_JSON`. Repository source cannot establish the service account's actual IAM role scope or whether the key is rotated. Prefer GitHub OIDC / Workload Identity Federation and least-privilege IAM.
-4. **Action supply-chain risk (open):** workflows reference `actions/checkout@v4` and `actions/setup-node@v4` by mutable major-version tags rather than reviewed full commit SHAs.
-5. **Repository settings not verified:** secret scanning, push protection, branch protection, required reviews, Firebase IAM, budget alerts, and Firestore retention cannot be confirmed from the inspected source files alone.
+4. **Action supply-chain risk (fixed for current actions):** CI and automation workflows pin checkout and setup-node to reviewed full commit SHAs; review pins when intentionally upgrading.
+5. **Repository settings not verified:** secret scanning, push protection, branch protection, required reviews, Firebase IAM, budget alerts, and Firestore retention cannot be confirmed from the inspected source files alone.\n6. **Error-data exposure (mitigated):** runner errors are redacted before console logging and Firestore persistence. Job modules can still emit their own logs; those require review.
 
 ## P1 — Production hardening
 
@@ -81,7 +81,7 @@
 
 ### Testing
 - [ ] Add tests for Firestore initialization from environment variables without using real production credentials.
-- [ ] Add runner integration tests covering success, failure, persistence failure, and dry-run.
+- [ ] Add runner integration tests covering success, failure, persistence failure, and dry-run (dry-run regression is now covered; remaining scenarios are open).
 - [x] Add unit tests for retry backoff and transient/permanent error classification.
 - [x] Add a CI security/dependency scan (npm audit; 8 moderate findings remain).
 - [ ] Record test results and link them to the release candidate.
@@ -113,3 +113,12 @@ Do not mark NGAF production-approved until:
 | 2026-12-04 | Firestore run-history write | Workflow log: `Job run saved to Firestore` | Passed in workflow; console document verification pending | — |\n| 2026-12-04 | Config validation and retry hardening | CI run https://github.com/drnarayanbamania-del/Narayan-Github_Autoation_framework/actions/runs/47396561557 | Passed; 11 tests, 0 failures | — |
 
 **Important:** This checklist is a record of checks to perform, not a certification. Update each checkbox only after verifying the relevant evidence.
+
+
+## Remediation progress — 2026-12-04
+
+- [x] Dry-run no longer initializes Firestore or writes run records; regression test added.
+- [x] Secret redaction added before runner error messages are logged or persisted.
+- [x] GitHub Actions checkout and setup-node references pinned to verified immutable SHAs.
+- [ ] Resolve the remaining moderate UUID advisory by upgrading Firebase Admin and regenerating the lockfile in a tested dependency-update PR. Current upstream maintainer guidance identifies Firebase Admin 14.4.0+ as the compatible fix; this requires Node.js 22+.
+- [ ] Firebase Workload Identity Federation is not currently an assumed drop-in replacement for this Firebase Admin SDK workflow: Google's auth action documentation explicitly warns that this flow is not supported by Firebase Admin SDK. Keep the existing key isolated and least-privileged until a supported credentialless route is verified; rotate the key if exposure is suspected.
