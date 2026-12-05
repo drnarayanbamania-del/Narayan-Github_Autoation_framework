@@ -8,6 +8,31 @@ function log(level, message, details = {}) {
   console.log(JSON.stringify({ timestamp: new Date().toISOString(), level, message, ...details }));
 }
 
+export function sanitizeErrorMessage(message, env = process.env) {
+  let safe = String(message ?? "Unknown error");
+  const secrets = new Set();
+  for (const [key, value] of Object.entries(env ?? {})) {
+    if (typeof value === "string" && value.length >= 4 &&
+        /(secret|token|password|private|credential|api.?key)/i.test(key)) {
+      secrets.add(value);
+    }
+  }
+  if (typeof env?.FIREBASE_SERVICE_ACCOUNT_JSON === "string") {
+    try {
+      const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+      for (const value of [account.private_key, account.client_email, account.client_id]) {
+        if (typeof value === "string" && value.length >= 4) secrets.add(value);
+      }
+    } catch { /* malformed credential JSON is handled by the credential adapter */ }
+  }
+  for (const secret of [...secrets].sort((a, b) => b.length - a.length)) {
+    safe = safe.split(secret).join("[REDACTED]");
+  }
+  return safe
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+\/-]+=*/gi, "$1[REDACTED]")
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED PRIVATE KEY]");
+}
+
 export async function runJobs({
   jobId,
   dryRun = false,
@@ -70,9 +95,9 @@ export async function runJobs({
       log("info", "Job completed", { jobId: job.id, durationMs: Date.now() - startedAt });
     } catch (error) {
       status = "failed";
-      errorMessage = error.message;
-      failures.push({ jobId: job.id, message: error.message });
-      log("error", "Job failed", { jobId: job.id, error: error.message });
+      errorMessage = sanitizeErrorMessage(error.message, env);
+      failures.push({ jobId: job.id, message: errorMessage });
+      log("error", "Job failed", { jobId: job.id, error: errorMessage });
     }
 
     if (runStore) {
@@ -90,8 +115,9 @@ export async function runJobs({
         });
         log("info", "Job run saved to Firestore", { jobId: job.id });
       } catch (error) {
-        failures.push({ jobId: job.id, message: `Firestore persistence failed: ${error.message}` });
-        log("error", "Could not save job run to Firestore", { jobId: job.id, error: error.message });
+        const safeError = sanitizeErrorMessage(error.message, env);
+        failures.push({ jobId: job.id, message: `Firestore persistence failed: ${safeError}` });
+        log("error", "Could not save job run to Firestore", { jobId: job.id, error: safeError });
       }
     }
     if (status === "failed" && config.defaults.stopOnError) break;
