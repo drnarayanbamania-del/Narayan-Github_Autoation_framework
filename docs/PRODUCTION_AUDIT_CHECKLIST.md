@@ -152,3 +152,20 @@ Do not mark NGAF production-approved until:
 - [x] Verified the complete CI job passed on main commit `b6f6b6049863858cff466d07a1efea83839073dd` (run `47483394029`): dependency install, moderate-level audit, syntax checks, unit tests, and isolated health-check smoke test all passed.
 - [ ] Repository security settings (secret scanning, push protection, Actions permissions, branch protection/rulesets) still require independent verification in GitHub Settings; API read access to these settings was unavailable during this audit.
 - [ ] Firebase service-account IAM permissions, key rotation, Firestore retention/backup, and failure recovery remain open operational checks.
+
+
+## Repository and credential review — 2026-12-05
+
+- [x] GitHub Actions repository default workflow permissions reviewed in Settings screenshot: "Read repository contents and packages permissions" selected; Actions pull-request creation/approval permission remains disabled.
+- [x] Workflow approval policy reviewed: require approval for first-time contributors selected.
+- [x] GitHub main branch classic protection rule observed at `/settings/branch_protection_rules/87418738`: pull requests required; approvals not required; required status check `validate-and-test`; branches must be up to date; conversation resolution required; force pushes and deletions not allowed. Rule page showed an existing rule in edit mode after creation.
+- [x] User reported GitHub Push protection is ON; screenshot of the actual toggle was not retained in the audit evidence, so re-confirm before production approval.
+- [ ] Confirm GitHub Secret Scanning is ON (not yet evidenced).
+- [x] Identified Firebase service account: `firebase-adminsdk-fbsvc@fir-integration-github.iam.gserviceaccount.com` (project `fir-integration-github`); account shown enabled.
+- [ ] Confirm whether GitHub secret `FIREBASE_SERVICE_ACCOUNT_JSON` uses this exact service-account identity; secret values must never be exposed.
+- [ ] Review the service account's Permissions tab and effective IAM role bindings before changing any roles.
+- [ ] Review the active user-managed key's usage and rotation plan. Console screenshot showed one active key created 2026-12-04 with expiration 9999-12-31; do not delete until replacement credential is tested.
+- [ ] Validate whether GitHub OIDC / Workload Identity Federation is supported for this Firebase Admin SDK design before migrating away from the JSON key.
+- [ ] Confirm Firestore retention/TTL, backup, and restore policy.
+
+**Caution:** The active key's presence and long expiration are verified from the Console screenshot, but key exposure or compromise is not established. No key or IAM role was changed during this review.
