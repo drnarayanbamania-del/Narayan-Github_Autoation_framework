@@ -1,0 +1,65 @@
+name: Prepare Firebase Admin security upgrade
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: ngaf-firebase-admin-security-upgrade
+  cancel-in-progress: false
+
+jobs:
+  prepare-upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: Prepare isolated security-upgrade branch
+        id: branch
+        shell: bash
+        run: |
+          BRANCH="security/firebase-admin-14-4-${GITHUB_RUN_ID}"
+          git switch -c "$BRANCH"
+          echo "name=$BRANCH" >> "$GITHUB_OUTPUT"
+      - name: Update runtime and Firebase Admin dependency
+        run: |
+          npm pkg set 'engines.node=>=22'
+          npm install 'firebase-admin@^14.4.0' --save --package-lock-only --ignore-scripts
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          for (const file of ['.github/workflows/ci.yml', '.github/workflows/ngaf.yml']) {
+            let content = fs.readFileSync(file, 'utf8');
+            content = content.replace(/node-version: "20"/g, 'node-version: "22"');
+            fs.writeFileSync(file, content);
+          }
+          NODE
+      - name: Install exact lockfile dependencies
+        run: npm ci --ignore-scripts
+      - name: Require a clean moderate-and-higher dependency audit
+        run: npm audit --audit-level=moderate
+      - name: Run syntax checks and tests
+        run: |
+          npm run check
+          npm test
+      - name: Create dependency-upgrade pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH_NAME: ${{ steps.branch.outputs.name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json .github/workflows/ci.yml .github/workflows/ngaf.yml
+          git commit -m "fix(deps): upgrade Firebase Admin to patched dependency tree"
+          git push --set-upstream origin "$BRANCH_NAME"
+          gh pr create --base main --head "$BRANCH_NAME" \
+            --title "Security: upgrade Firebase Admin and resolve UUID advisory" \
+            --body "Automated, isolated dependency remediation. Upgrades Firebase Admin to 14.4.0+, moves CI/runtime to Node.js 22, regenerates package-lock.json, and requires npm audit at moderate severity plus syntax and unit tests to pass. Review the diff and CI checks before merging."
