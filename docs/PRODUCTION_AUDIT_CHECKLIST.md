@@ -218,3 +218,21 @@ Do not mark NGAF production-approved until:
 - [x] CI run `47488976638` passed on commit `694f41265e361b92043b7c96feea5787b97bc652`: 25 tests passed, 0 failed; npm audit reported 0 vulnerabilities; syntax checks and isolated smoke test passed.
 - [ ] Add actual Firestore emulator/integration tests for timeout and permission-denied behavior without production credentials.
 - [ ] Define backup, retention/TTL, alerting and operational recovery policy; these require Firebase/Google Cloud console configuration and evidence.
+
+## Security follow-up — 2026-12-05
+
+### NGAF runtime source pinning
+- [x] Reusable workflow accepts an explicit `source_ref` input and checks out that exact ref.
+- [x] Standalone push, schedule, and manual-dispatch runs fall back to the triggering commit SHA (`github.sha`), rather than checking out moving `main`.
+- [ ] Build Hub callers must pass the exact NGAF commit SHA used in their reusable-workflow `uses: ...@<sha>` reference. Update those callers only after this NGAF workflow change is merged and the resulting commit SHA is known.
+- [ ] Verify a Build Hub-triggered run reports/checks out the expected NGAF SHA and that standalone triggers still run the triggering commit.
+
+### Firebase IAM review — source-level findings
+- [x] Workflow declares `permissions: contents: read`; checkout disables persisted credentials.
+- [x] Workflow passes only the project ID, service-account JSON secret, and collection variable to the NGAF process.
+- [x] Firestore adapter performs a document `set()` in the configured collection; no collection listing, reads, or deletes are implemented by this adapter.
+- [ ] Actual service-account IAM bindings and the exact principal behind each project-level role remain unverified. Source inspection cannot prove effective Google Cloud permissions.
+- [ ] In Google Cloud Console, inspect the exact service-account principal's direct and inherited project/database roles before changing anything. Prefer a dedicated service account and a narrowly scoped custom role for only the Firestore document operations this adapter needs; do not remove broad roles until principal identity and dependencies are confirmed.
+- [ ] Confirm the GitHub Actions secret uses the intended service-account identity without displaying or copying the secret value.
+- [ ] Review key age, rotation, and usage. Do not delete the existing key until a replacement credential path has been tested.
+- [ ] No Firebase IAM role, key, or GitHub secret was changed as part of this source-only review.
