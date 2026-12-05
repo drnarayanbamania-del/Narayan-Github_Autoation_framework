@@ -40,3 +40,85 @@ test("sanitizes configured secrets and bearer tokens from persisted error messag
   assert.doesNotMatch(safe, /super-secret-value|abc\.def\.ghi/);
   assert.match(safe, /\[REDACTED\]/);
 });
+
+
+test("rejects an unknown job ID before initializing persistence", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ngaf-unknown-job-"));
+  try {
+    await writeFile(path.join(root, "ngaf.config.json"), JSON.stringify({
+      project: { id: "test", name: "Test" },
+      defaults: { stopOnError: false, retry: { maxAttempts: 1 } },
+      persistence: { firestore: { enabled: true, collection: "test_runs" } },
+      jobs: [{ id: "known", enabled: true, module: "./src/jobs/known.js", schedule: "manual" }]
+    }));
+    let factoryCalls = 0;
+    await assert.rejects(() => runJobs({
+      jobId: "missing", root,
+      createRunStore: async () => { factoryCalls += 1; return { recordRun: async () => {} }; }
+    }), /No enabled job found/);
+    assert.equal(factoryCalls, 0);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("does not select disabled jobs when running all jobs", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ngaf-disabled-job-"));
+  try {
+    await mkdir(path.join(root, "src", "jobs"), { recursive: true });
+    await writeFile(path.join(root, "src", "jobs", "enabled.js"), 'export async function run() {}');
+    await writeFile(path.join(root, "src", "jobs", "disabled.js"), 'throw new Error("disabled job was imported");');
+    await writeFile(path.join(root, "ngaf.config.json"), JSON.stringify({
+      project: { id: "test", name: "Test" },
+      defaults: { stopOnError: false, retry: { maxAttempts: 1 } },
+      jobs: [
+        { id: "enabled", enabled: true, module: "./src/jobs/enabled.js", schedule: "manual" },
+        { id: "disabled", enabled: false, module: "./src/jobs/disabled.js", schedule: "manual" }
+      ]
+    }));
+    await runJobs({ root });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("records a missing job module as a failed run and continues when stopOnError is false", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ngaf-missing-module-"));
+  try {
+    await mkdir(path.join(root, "src", "jobs"), { recursive: true });
+    await writeFile(path.join(root, "src", "jobs", "good.js"), 'export async function run() {}');
+    await writeFile(path.join(root, "ngaf.config.json"), JSON.stringify({
+      project: { id: "test", name: "Test" },
+      defaults: { stopOnError: false, retry: { maxAttempts: 1 } },
+      persistence: { firestore: { enabled: true, collection: "test_runs" } },
+      jobs: [
+        { id: "missing-module", enabled: true, module: "./src/jobs/not-found.js", schedule: "manual" },
+        { id: "good", enabled: true, module: "./src/jobs/good.js", schedule: "manual" }
+      ]
+    }));
+    const records = [];
+    await assert.rejects(() => runJobs({
+      root,
+      createRunStore: async () => ({ recordRun: async record => records.push(record) })
+    }), /1 job\(s\) failed/);
+    assert.deepEqual(records.map(record => [record.jobId, record.status]), [
+      ["missing-module", "failed"], ["good", "success"]
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("redacts Firebase service-account fields from error messages", () => {
+  const credential = JSON.stringify({
+    private_key: "-----BEGIN PRIVATE KEY-----\nexample-secret-key\n-----END PRIVATE KEY-----",
+    client_email: "ngaf-runtime@example.iam.gserviceaccount.com",
+    client_id: "1234567890123456"
+  });
+  const safe = sanitizeErrorMessage(
+    "auth failed: ngaf-runtime@example.iam.gserviceaccount.com 1234567890123456",
+    { FIREBASE_SERVICE_ACCOUNT_JSON: credential }
+  );
+  assert.doesNotMatch(safe, /ngaf-runtime@example|1234567890123456/);
+  assert.match(safe, /\[REDACTED\]/);
+});
