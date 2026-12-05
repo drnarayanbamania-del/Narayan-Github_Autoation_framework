@@ -143,3 +143,62 @@ test("stopOnError=true stops after the first failed job", async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+
+test("retries transient Firestore writes using the same stable record ID", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ngaf-firestore-retry-"));
+  try {
+    await mkdir(path.join(root, "src", "jobs"), { recursive: true });
+    await writeFile(path.join(root, "src", "jobs", "ok.js"), 'export async function run() {}');
+    await writeFile(path.join(root, "ngaf.config.json"), JSON.stringify({
+      project: { id: "test", name: "Test" },
+      defaults: { stopOnError: false, retry: { maxAttempts: 1 } },
+      persistence: { firestore: { enabled: true, collection: "test_runs" } },
+      jobs: [{ id: "ok", enabled: true, module: "./src/jobs/ok.js", schedule: "manual" }]
+    }));
+    const ids = [];
+    let calls = 0;
+    await runJobs({
+      root,
+      createRunStore: async () => ({
+        recordRun: async record => {
+          calls += 1;
+          ids.push(record.id);
+          if (calls === 1) throw Object.assign(new Error("temporary Firestore outage"), { code: "UNAVAILABLE" });
+        }
+      })
+    });
+    assert.equal(calls, 2);
+    assert.ok(ids[0]);
+    assert.equal(ids[0], ids[1]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("does not retry permanent Firestore permission errors", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ngaf-firestore-denied-"));
+  try {
+    await mkdir(path.join(root, "src", "jobs"), { recursive: true });
+    await writeFile(path.join(root, "src", "jobs", "ok.js"), 'export async function run() {}');
+    await writeFile(path.join(root, "ngaf.config.json"), JSON.stringify({
+      project: { id: "test", name: "Test" },
+      defaults: { stopOnError: false, retry: { maxAttempts: 1 } },
+      persistence: { firestore: { enabled: true, collection: "test_runs" } },
+      jobs: [{ id: "ok", enabled: true, module: "./src/jobs/ok.js", schedule: "manual" }]
+    }));
+    let calls = 0;
+    await assert.rejects(() => runJobs({
+      root,
+      createRunStore: async () => ({
+        recordRun: async () => {
+          calls += 1;
+          throw Object.assign(new Error("permission denied"), { code: "PERMISSION_DENIED" });
+        }
+      })
+    }), /1 job\(s\) failed/);
+    assert.equal(calls, 1);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
