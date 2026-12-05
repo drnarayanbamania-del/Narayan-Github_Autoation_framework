@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { runJobs } from "../src/runner.js";
+import { runJobs, sanitizeErrorMessage } from "../src/runner.js";
 
 test("dry run skips job execution and does not initialize or write Firestore", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "ngaf-dry-run-"));
@@ -30,4 +30,13 @@ test("dry run skips job execution and does not initialize or write Firestore", a
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("sanitizes configured secrets and bearer tokens from persisted error messages", () => {
+  const safe = sanitizeErrorMessage(
+    "request failed with api-key super-secret-value and Bearer abc.def.ghi",
+    { API_KEY: "super-secret-value" }
+  );
+  assert.doesNotMatch(safe, /super-secret-value|abc\.def\.ghi/);
+  assert.match(safe, /\[REDACTED\]/);
 });
