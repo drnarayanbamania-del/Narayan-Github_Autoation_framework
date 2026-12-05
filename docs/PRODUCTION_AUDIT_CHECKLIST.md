@@ -24,7 +24,7 @@
 - [ ] Enable GitHub secret scanning and push protection.
 - [ ] Confirm no credentials, tokens, private keys, or customer data are committed.
 - [x] Redact configured secret values, bearer tokens, and private-key blocks from job and Firestore error messages; continue reviewing job-authored log output.
-- [ ] Set minimum explicit permissions for every GitHub Actions workflow.
+- [x] Set explicit minimum permissions in CI and NGAF automation workflows (`contents: read`); repository default Actions token permission also reviewed as read-only on 2026-12-05. Review each new workflow when added.
 - [x] Pin the used GitHub Actions to reviewed full commit SHAs (checkout and setup-node); verify again when changing action versions.
 
 ### Dependencies and build reproducibility
@@ -66,7 +66,7 @@
 ### GitHub Actions and release process
 - [ ] Verify scheduled execution independently from manual dispatch.
 - [ ] Review workflow timeout, concurrency, and cancellation behavior.
-- [ ] Enable main-branch protection and require CI checks for pull requests.
+- [x] Configure main-branch classic protection: PR required; `validate-and-test` required; branch must be up to date; conversation resolution required; force pushes and deletions disallowed (rule observed in GitHub Settings on 2026-12-05).
 - [ ] Separate development/staging and production credentials/configuration.
 - [ ] Define semantic versioning and a tagged release process.
 - [ ] Document deployment, rollback, and recovery procedures.
