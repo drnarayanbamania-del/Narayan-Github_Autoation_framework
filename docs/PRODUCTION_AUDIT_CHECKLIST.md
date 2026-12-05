@@ -20,7 +20,7 @@
 
 ### Security and credentials
 - [ ] Review Firebase service-account IAM permissions; grant only the minimum required.
-- [ ] Replace long-lived service-account JSON keys with GitHub OIDC / Workload Identity Federation where supported.
+- [ ] Reduce long-lived service-account key risk. Do not migrate this Firebase Admin SDK workflow to GitHub OIDC / Workload Identity Federation as a drop-in replacement: the current Firebase setup guide records that this flow is unsupported for this SDK. Revisit only after a supported credentialless route is verified.
 - [ ] Enable GitHub secret scanning and push protection.
 - [ ] Confirm no credentials, tokens, private keys, or customer data are committed.
 - [x] Redact configured secret values, bearer tokens, and private-key blocks from job and Firestore error messages; continue reviewing job-authored log output.
@@ -57,7 +57,7 @@
 
 1. **Dependency advisory (remediated in merged upgrade; verify ongoing):** Firebase Admin was upgraded to `14.5.1` with Node.js `>=22` in PR #1. The upgrade workflow's strict `npm audit --audit-level=moderate`, syntax checks, and tests passed before PR creation. PR #1 CI also passed; post-merge CI and NGAF Automation both passed. Continue monitoring future audit results.
 2. **Dry-run external-write risk (fixed):** `src/runner.js` now skips Firestore initialization and persistence during dry-run. A regression test verifies the behavior.
-3. **Long-lived credential risk (open):** the automation workflow consumes `FIREBASE_SERVICE_ACCOUNT_JSON`. Repository source cannot establish the service account's actual IAM role scope or whether the key is rotated. Prefer GitHub OIDC / Workload Identity Federation and least-privilege IAM.
+3. **Long-lived credential risk (open):** the automation workflow consumes `FIREBASE_SERVICE_ACCOUNT_JSON`. Repository source cannot establish the service account's actual IAM role scope or whether the key is rotated. Do not treat GitHub OIDC / Workload Identity Federation as a drop-in replacement for this Firebase Admin SDK workflow; the current setup guide records this compatibility limitation. Keep the key protected and isolated while evaluating a supported credentialless runtime or a least-privilege key-based design.
 4. **Action supply-chain risk (fixed for current actions):** CI and automation workflows pin checkout and setup-node to reviewed full commit SHAs; review pins when intentionally upgrading.
 5. **Repository settings not verified:** secret scanning, push protection, branch protection, required reviews, Firebase IAM, budget alerts, and Firestore retention cannot be confirmed from the inspected source files alone.\n6. **Error-data exposure (mitigated):** runner errors are redacted before console logging and Firestore persistence. Job modules can still emit their own logs; those require review.
 
@@ -224,8 +224,8 @@ Do not mark NGAF production-approved until:
 ### NGAF runtime source pinning
 - [x] Reusable workflow accepts an explicit `source_ref` input and checks out that exact ref.
 - [x] Standalone push, schedule, and manual-dispatch runs fall back to the triggering commit SHA (`github.sha`), rather than checking out moving `main`.
-- [ ] Build Hub callers must pass the exact NGAF commit SHA used in their reusable-workflow `uses: ...@<sha>` reference. Update those callers only after this NGAF workflow change is merged and the resulting commit SHA is known.
-- [ ] Verify a Build Hub-triggered run reports/checks out the expected NGAF SHA and that standalone triggers still run the triggering commit.
+- [x] Build Hub callers pass the exact NGAF commit SHA (`48f3e2454ed043d51463f8959d07cccaa8afd1d1`) in both the reusable-workflow `uses: ...@<sha>` reference and `source_ref` input; Build Hub PR #19 merged at `2486013c2325715e8980a16d893340147a40d534`.
+- [ ] Verify a Build Hub-triggered orchestration run reports/checks out the expected NGAF SHA and that standalone triggers still run the triggering commit. The post-merge Build Hub push run observed so far was Build Config Tests only; it does not satisfy this integration check.
 
 ### Firebase IAM review — source-level findings
 - [x] Workflow declares `permissions: contents: read`; checkout disables persisted credentials.
@@ -236,3 +236,12 @@ Do not mark NGAF production-approved until:
 - [ ] Confirm the GitHub Actions secret uses the intended service-account identity without displaying or copying the secret value.
 - [ ] Review key age, rotation, and usage. Do not delete the existing key until a replacement credential path has been tested.
 - [ ] No Firebase IAM role, key, or GitHub secret was changed as part of this source-only review.
+
+
+## Follow-up execution notes — 2026-12-05
+
+- The Build Hub source-pinning caller update is merged (PR #19, merge commit `2486013c2325715e8980a16d893340147a40d534`). Do not repeat the caller edit.
+- A Build Hub-triggered NGAF orchestration run has not yet been evidenced after that merge. The successful Build Config Tests run is not an NGAF caller integration test.
+- The Google Cloud Console Policy Analyzer page is available, including the query entry for the service account and the activity-query templates for service-account and service-account-key last-used checks. The browser integration in this session is read-only, so no query was submitted and no IAM changes were made.
+- Before any IAM/key mutation, record: exact principal for each role, effective permissions on the Firestore database, GitHub secret identity match (without revealing its value), and last-used timestamp for each active key. Keep existing roles and keys unchanged until those facts and a tested replacement path are established.
+- Firebase Admin SDK WIF/OIDC compatibility is explicitly marked as unsupported in `docs/FIREBASE_SETUP.md` for the current workflow. This is a documented constraint, not an uncompleted migration task.
